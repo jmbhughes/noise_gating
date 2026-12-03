@@ -4,6 +4,8 @@
 available (it ships in the wheels on PyPI) and fall back to the pure-Python
 implementation below otherwise.
 """
+import math
+
 import numpy as np
 from tqdm import tqdm
 
@@ -176,7 +178,7 @@ def edge_padding(width=12):
     the full set of overlapping tiles, and keeps the tile grid aligned with the unpadded one so the interior of the
     result is unchanged.
     """
-    return -(-width // 3) * 3 + 3
+    return math.ceil(width / 3) * 3 + 3
 
 
 def denoise(data, gamma=3, width=12, beta_count=10000, beta_percentile=50, backend="auto", pad_edges=True):
