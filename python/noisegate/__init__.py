@@ -1,8 +1,45 @@
+"""Noise gating of image sequences, after DeForest (2017).
+
+`calculate_beta` and `noise_gate` run on a compiled Rust backend when it is
+available (it ships in the wheels on PyPI) and fall back to the pure-Python
+implementation below otherwise.
+"""
 import numpy as np
 from tqdm import tqdm
 
+try:
+    from noisegate import _rust as noisegate_rs
+except ImportError:  # e.g. running from a source tree without a compiled extension
+    noisegate_rs = None
+
+__all__ = ["define_image_coordinates", "define_hanning_window", "calculate_beta", "noise_gate",
+           "rust_available"]
+
+
+def rust_available():
+    """True when the compiled Rust backend can be used."""
+    return noisegate_rs is not None
+
 fft = np.fft.fftn
 ifft = np.fft.ifftn
+
+BACKENDS = ("auto", "python", "rust")
+
+
+def _use_rust(backend):
+    if backend not in BACKENDS:
+        raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
+    if backend == "rust" and noisegate_rs is None:
+        raise ImportError("backend='rust' requested but the compiled extension is not available; "
+                          "install from a wheel (`pip install noise-gating`) or build it with "
+                          "`pip install .` (needs a Rust toolchain)")
+    return backend == "rust" or (backend == "auto" and noisegate_rs is not None)
+
+
+def _as_rust_inputs(data, coordinates):
+    data = np.ascontiguousarray(data, dtype=np.float64)
+    coords = np.asarray(coordinates, dtype=np.int64).reshape(-1, 3)
+    return data, coords
 
 
 def define_image_coordinates(data, width=12):
@@ -41,7 +78,12 @@ def define_hanning_window(width=12):
     return hanning_window
 
 
-def calculate_beta(data, coordinates, count=10000, percentile=50, width=12):
+def calculate_beta(data, coordinates, count=10000, percentile=50, width=12, backend="auto"):
+    if _use_rust(backend):
+        data, coords = _as_rust_inputs(data, coordinates)
+        indices = np.random.choice(len(coords), count).astype(np.int64)
+        return noisegate_rs.calculate_beta(data, coords, indices, float(percentile), width)
+
     xwidth, ywidth, twidth = width, width, width
 
     beta_stack = []
@@ -72,7 +114,12 @@ def calculate_beta(data, coordinates, count=10000, percentile=50, width=12):
     return beta_approx
 
 
-def noise_gate(data, coords, beta_approx, gamma=3, width=12):
+def noise_gate(data, coords, beta_approx, gamma=3, width=12, backend="auto"):
+    if _use_rust(backend):
+        data, coords = _as_rust_inputs(data, coords)
+        beta = np.ascontiguousarray(beta_approx, dtype=np.float64)
+        return noisegate_rs.noise_gate(data, coords, beta, float(gamma), width)
+
     apod_scale = 1 / 2.3  # I have lost track of where this number came from, but it appears to work on SUVI data
 
     xwidth, ywidth, twidth = width, width, width
