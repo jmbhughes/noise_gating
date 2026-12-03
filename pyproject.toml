@@ -1,0 +1,13 @@
+[build-system]
+requires = ["maturin>=1.5,<2.0"]
+build-backend = "maturin"
+
+[project]
+name = "noisegate_rs"
+version = "0.1.0"
+description = "Rust backend for the noise-gating algorithm of DeForest (2017)"
+requires-python = ">=3.9"
+dependencies = ["numpy"]
+
+[tool.maturin]
+features = ["pyo3/extension-module"]

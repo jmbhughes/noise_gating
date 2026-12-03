@@ -1,8 +1,30 @@
 import numpy as np
 from tqdm import tqdm
 
+try:
+    import noisegate_rs
+except ImportError:  # the Rust extension has not been built/installed
+    noisegate_rs = None
+
 fft = np.fft.fftn
 ifft = np.fft.ifftn
+
+BACKENDS = ("auto", "python", "rust")
+
+
+def _use_rust(backend):
+    if backend not in BACKENDS:
+        raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
+    if backend == "rust" and noisegate_rs is None:
+        raise ImportError("backend='rust' requested but noisegate_rs is not installed; "
+                          "build it with `pip install .` or `maturin develop --release`")
+    return backend == "rust" or (backend == "auto" and noisegate_rs is not None)
+
+
+def _as_rust_inputs(data, coordinates):
+    data = np.ascontiguousarray(data, dtype=np.float64)
+    coords = np.asarray(coordinates, dtype=np.int64).reshape(-1, 3)
+    return data, coords
 
 
 def define_image_coordinates(data, width=12):
@@ -41,7 +63,12 @@ def define_hanning_window(width=12):
     return hanning_window
 
 
-def calculate_beta(data, coordinates, count=10000, percentile=50, width=12):
+def calculate_beta(data, coordinates, count=10000, percentile=50, width=12, backend="auto"):
+    if _use_rust(backend):
+        data, coords = _as_rust_inputs(data, coordinates)
+        indices = np.random.choice(len(coords), count).astype(np.int64)
+        return noisegate_rs.calculate_beta(data, coords, indices, float(percentile), width)
+
     xwidth, ywidth, twidth = width, width, width
 
     beta_stack = []
@@ -72,7 +99,12 @@ def calculate_beta(data, coordinates, count=10000, percentile=50, width=12):
     return beta_approx
 
 
-def noise_gate(data, coords, beta_approx, gamma=3, width=12):
+def noise_gate(data, coords, beta_approx, gamma=3, width=12, backend="auto"):
+    if _use_rust(backend):
+        data, coords = _as_rust_inputs(data, coords)
+        beta = np.ascontiguousarray(beta_approx, dtype=np.float64)
+        return noisegate_rs.noise_gate(data, coords, beta, float(gamma), width)
+
     apod_scale = 1 / 2.3  # I have lost track of where this number came from, but it appears to work on SUVI data
 
     xwidth, ywidth, twidth = width, width, width

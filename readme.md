@@ -16,6 +16,22 @@ If you find need for this, please contact me.
 To install the dependencies, install via `requirements.txt` with:
 `pip install -r requirements.txt`
 
+### Optional Rust backend (faster)
+A Rust implementation of `calculate_beta` and `noise_gate` lives in `src/lib.rs` and is exposed to Python
+as the `noisegate_rs` extension module (built with [PyO3](https://pyo3.rs) and [maturin](https://www.maturin.rs)).
+With a Rust toolchain installed:
+
+```
+pip install maturin
+maturin develop --release   # or: pip install .
+```
+
+Once built, `noisegate.calculate_beta` and `noisegate.noise_gate` use it automatically (`backend="auto"`).
+Pass `backend="python"` or `backend="rust"` to choose explicitly, or `--backend` to `run.py`.
+The Rust backend runs tiles in parallel; set `RAYON_NUM_THREADS` to limit the number of threads.
+It matches the Python output to about 1e-13 (see `tests/test_rust_backend.py`), and benchmark
+results are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+
 ## Running
 The program has two required parameters:
 * `__in_directory__`: directory containing FITS files to noise gate, order is determined by sorting on the filename
@@ -53,7 +69,6 @@ For more examples, see the `examples` folder.
 
 ## Todo
 There are many features not yet added to this code yet:
-* moving computation into C for quicker performance
 * correcting the edges of images and the time series, so they aren't blacked out
 * writing a 2D version
 * comparing results to DeForest's PDL version for correctness

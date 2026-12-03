@@ -1,0 +1,93 @@
+{
+  "environment": {
+    "date_utc": "2026-12-03 00:38",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.10GHz",
+    "logical_cpus": 4,
+    "os": "Linux 6.18.44-fc-v1157",
+    "python": "3.13.18",
+    "numpy": "2.5.5",
+    "rustc": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+    "build": "maturin develop --release (lto=fat, codegen-units=1)",
+    "beta_count": 10000,
+    "gamma": 3.0,
+    "width": 12,
+    "repeats": "best of 3"
+  },
+  "results": [
+    {
+      "shape": "64x64x32",
+      "tiles": 2268,
+      "python": {
+        "coordinates": 0.00031442099998457707,
+        "beta": 1.3460603490000267,
+        "gate": 0.28005908099999033,
+        "total": 1.6264338510000016
+      },
+      "rust_1_thread": {
+        "coordinates": 0.0003004310000278565,
+        "beta": 0.37396159499996884,
+        "gate": 0.05400303999999778,
+        "total": 0.4282650659999945
+      },
+      "rust_4_threads": {
+        "coordinates": 0.0003610620000245035,
+        "beta": 0.10689647000003788,
+        "gate": 0.021228958000051534,
+        "total": 0.12848649000011392
+      },
+      "max_abs_diff_beta": 1.2878587085651816e-14,
+      "max_abs_diff_gated": 1.4210854715202004e-13,
+      "max_rel_diff_gated": 5.635321770395069e-16
+    },
+    {
+      "shape": "128x128x48",
+      "tiles": 18252,
+      "python": {
+        "coordinates": 0.0019655470000543573,
+        "beta": 1.344192765999992,
+        "gate": 2.175468475999992,
+        "total": 3.521626789000038
+      },
+      "rust_1_thread": {
+        "coordinates": 0.0023531209999418934,
+        "beta": 0.3827097700000195,
+        "gate": 0.44110690200000136,
+        "total": 0.8261697929999627
+      },
+      "rust_4_threads": {
+        "coordinates": 0.0025802989999874626,
+        "beta": 0.10678291199997147,
+        "gate": 0.14973655400001462,
+        "total": 0.25909976499997356
+      },
+      "max_abs_diff_beta": 1.7319479184152442e-14,
+      "max_abs_diff_gated": 1.9895196601282805e-13,
+      "max_rel_diff_gated": 8.320666847859253e-16
+    },
+    {
+      "shape": "256x256x64",
+      "tiles": 121032,
+      "python": {
+        "coordinates": 0.017931029000010312,
+        "beta": 1.3920741140000246,
+        "gate": 14.897953905000008,
+        "total": 16.307959048000043
+      },
+      "rust_1_thread": {
+        "coordinates": 0.014490310000041973,
+        "beta": 0.4396235550000256,
+        "gate": 2.75669993300005,
+        "total": 3.2108137980001175
+      },
+      "rust_4_threads": {
+        "coordinates": 0.013175011000043924,
+        "beta": 0.12767306400007783,
+        "gate": 0.9775172879999445,
+        "total": 1.1183653630000663
+      },
+      "max_abs_diff_beta": 1.199040866595169e-14,
+      "max_abs_diff_gated": 1.7053025658242404e-13,
+      "max_rel_diff_gated": 7.20575481387373e-16
+    }
+  ]
+}
