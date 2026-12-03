@@ -75,6 +75,20 @@ At right, is the noisegated result.
 
 For more examples, see the `examples` folder. 
 
+### Denoising real SUVI 94 Å data
+`examples/denoise_suvi.py` downloads a time sequence of GOES SUVI L1b images from NOAA's public AWS buckets
+(no account needed), noise gates it, and writes the gated FITS files and a before/after PNG:
+```
+pip install noise-gating matplotlib
+python examples/denoise_suvi.py --start 2026-11-30T12:00 --duration 60 --out suvi_94 --zoom 230 480 360 610
+```
+It uses the 94 Å (`Fe093`) long exposures from GOES-19 by default (one every 2 minutes, so an hour gives 30
+frames). `--exposure short` uses the much noisier short exposures, `--channel` picks another SUVI channel,
+`--satellite` another GOES satellite, and `--crop` limits processing to a region. The full 1280×1280×30 cube
+took about 12 s with the Rust backend.
+
+![See examples/suvi94_noisegated.png](examples/suvi94_noisegated.png "SUVI 94 Å before and after noise gating")
+
 
 ## Todo
 There are many features not yet added to this code yet:
