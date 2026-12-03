@@ -3,6 +3,7 @@ name = "noisegate_rs"
 version = "0.1.0"
 edition = "2021"
 description = "Rust backend for the noise-gating algorithm of DeForest (2017)"
+license = "MIT"
 
 [lib]
 name = "_rust"

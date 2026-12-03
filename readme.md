@@ -88,3 +88,6 @@ There are many features not yet added to this code yet:
 ## Author
 James Marcus Hughes
 hughes.jmb@gmail.com
+
+## License
+MIT, see [LICENSE](LICENSE).
