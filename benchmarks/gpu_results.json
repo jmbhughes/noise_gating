@@ -1,0 +1,55 @@
+{
+  "environment": {
+    "date_utc": "2026-12-03 00:46",
+    "cpu": "Intel(R) Xeon(R) Processor @ 2.30GHz",
+    "logical_cpus": 4,
+    "os": "Linux 6.18.44-fc-v1157",
+    "python": "3.13.18",
+    "numpy": "2.5.3",
+    "rustc": "rustc 1.97.0 (2d8144b78 2026-07-07)",
+    "build": "maturin develop --release (lto=fat, codegen-units=1)",
+    "beta_count": 10000,
+    "gamma": 3.0,
+    "width": 12,
+    "repeats": "best of 3",
+    "gpu": "none (CuPy installed but no usable CUDA device)"
+  },
+  "results": [
+    {
+      "shape": "64x64x32",
+      "tiles": 2268,
+      "times": {
+        "rust": 0.09654555299999856,
+        "batched-numpy": 1.4095416559999876
+      },
+      "max_rel_diff_gated": {
+        "rust": 5.635321770395069e-16,
+        "batched-numpy": 0.0
+      }
+    },
+    {
+      "shape": "128x128x48",
+      "tiles": 18252,
+      "times": {
+        "rust": 0.19379885699999022,
+        "batched-numpy": 3.65858260600001
+      },
+      "max_rel_diff_gated": {
+        "rust": 8.320666847859253e-16,
+        "batched-numpy": 7.132000155307931e-16
+      }
+    },
+    {
+      "shape": "256x256x64",
+      "tiles": 121032,
+      "times": {
+        "rust": 0.8184167450000075,
+        "batched-numpy": 17.193689696999996
+      },
+      "max_rel_diff_gated": {
+        "rust": 7.20575481387373e-16,
+        "batched-numpy": 8.406713949519353e-16
+      }
+    }
+  ]
+}

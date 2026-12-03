@@ -42,8 +42,8 @@ if __name__ == "__main__":
     parser.add_argument("--beta_count", type=int, default=10000,
                         help="how many image tiles to use when calculating beta")
     parser.add_argument("--width", type=int, default=12, help="size of the window to use for FFT tiles")
-    parser.add_argument("--backend", choices=["auto", "python", "rust"], default="auto",
-                        help="implementation to use; 'auto' uses the Rust extension when it is installed")
+    parser.add_argument("--backend", choices=["auto", "python", "rust", "gpu"], default="auto",
+                        help="implementation to use; 'auto' uses the GPU if CuPy finds one, then the Rust extension, then Python")
     args = parser.parse_args()
 
     fns, data = load_data(args.in_directory)

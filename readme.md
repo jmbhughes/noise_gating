@@ -32,6 +32,21 @@ The Rust backend runs tiles in parallel; set `RAYON_NUM_THREADS` to limit the nu
 It matches the Python output to about 1e-13 (see `tests/test_rust_backend.py`), and benchmark
 results are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
 
+### Optional GPU backend
+If [CuPy](https://cupy.dev) is installed and can see a CUDA GPU, the FFTs run on the GPU instead.
+Install the CuPy wheel for your CUDA version, for example:
+
+```
+pip install cupy-cuda12x   # or cupy-cuda13x
+```
+
+With `backend="auto"` the GPU is used when one is available, then the Rust extension, then plain Python,
+so nothing changes for users without a GPU. Pass `backend="gpu"` (or `--backend gpu`) to require it.
+The GPU backend gathers thousands of tiles at once and runs them through one batched FFT
+(see `noisegate_gpu.py`). Passing a CuPy array to `noisegate_gpu.noise_gate` keeps the result on the device.
+Benchmarks are in [`benchmarks/GPU_RESULTS.md`](benchmarks/GPU_RESULTS.md); run
+`python benchmarks/benchmark_gpu.py` on a GPU machine to fill in the GPU column.
+
 ## Running
 The program has two required parameters:
 * `__in_directory__`: directory containing FITS files to noise gate, order is determined by sorting on the filename

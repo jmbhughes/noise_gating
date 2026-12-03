@@ -6,19 +6,30 @@ try:
 except ImportError:  # the Rust extension has not been built/installed
     noisegate_rs = None
 
+import noisegate_gpu
+
 fft = np.fft.fftn
 ifft = np.fft.ifftn
 
-BACKENDS = ("auto", "python", "rust")
+BACKENDS = ("auto", "python", "rust", "gpu")
 
 
-def _use_rust(backend):
+def resolve_backend(backend="auto"):
+    """Name of the backend that ``backend`` selects.
+
+    'auto' picks the GPU when CuPy can use a CUDA device, then the Rust
+    extension when it is installed, then the pure Python loop.
+    """
     if backend not in BACKENDS:
         raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
     if backend == "rust" and noisegate_rs is None:
         raise ImportError("backend='rust' requested but noisegate_rs is not installed; "
                           "build it with `pip install .` or `maturin develop --release`")
-    return backend == "rust" or (backend == "auto" and noisegate_rs is not None)
+    if backend != "auto":
+        return backend
+    if noisegate_gpu.gpu_available():
+        return "gpu"
+    return "rust" if noisegate_rs is not None else "python"
 
 
 def _as_rust_inputs(data, coordinates):
@@ -64,7 +75,11 @@ def define_hanning_window(width=12):
 
 
 def calculate_beta(data, coordinates, count=10000, percentile=50, width=12, backend="auto"):
-    if _use_rust(backend):
+    backend = resolve_backend(backend)
+    if backend == "gpu":
+        indices = np.random.choice(len(coordinates), count)
+        return noisegate_gpu.calculate_beta(data, coordinates, indices, float(percentile), width)
+    if backend == "rust":
         data, coords = _as_rust_inputs(data, coordinates)
         indices = np.random.choice(len(coords), count).astype(np.int64)
         return noisegate_rs.calculate_beta(data, coords, indices, float(percentile), width)
@@ -100,7 +115,10 @@ def calculate_beta(data, coordinates, count=10000, percentile=50, width=12, back
 
 
 def noise_gate(data, coords, beta_approx, gamma=3, width=12, backend="auto"):
-    if _use_rust(backend):
+    backend = resolve_backend(backend)
+    if backend == "gpu":
+        return noisegate_gpu.noise_gate(data, coords, beta_approx, float(gamma), width)
+    if backend == "rust":
         data, coords = _as_rust_inputs(data, coords)
         beta = np.ascontiguousarray(beta_approx, dtype=np.float64)
         return noisegate_rs.noise_gate(data, coords, beta, float(gamma), width)
