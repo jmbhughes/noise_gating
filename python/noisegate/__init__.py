@@ -4,6 +4,8 @@
 available (it ships in the wheels on PyPI) and fall back to the pure-Python
 implementation below otherwise.
 """
+import math
+
 import numpy as np
 from tqdm import tqdm
 
@@ -13,7 +15,7 @@ except ImportError:  # e.g. running from a source tree without a compiled extens
     noisegate_rs = None
 
 __all__ = ["define_image_coordinates", "define_hanning_window", "calculate_beta", "noise_gate",
-           "rust_available"]
+           "denoise", "edge_padding", "rust_available"]
 
 
 def rust_available():
@@ -165,3 +167,38 @@ def noise_gate(data, coords, beta_approx, gamma=3, width=12, backend="auto"):
         t - twidth // 2: t + twidth // 2] += final_image
 
     return gated_image
+
+
+def edge_padding(width=12):
+    """How many pixels/frames `denoise` adds to each side of every axis.
+
+    The tiles start `width // 2` in from the edge and are spaced 3 apart, so without padding the first and last
+    ~`width // 2` frames (and pixels) are covered by fewer tiles and come out dimmer, and up to a few at the end are
+    not covered at all. Padding by `width` rounded up to a multiple of 3, plus 3 more, gives every original pixel
+    the full set of overlapping tiles, and keeps the tile grid aligned with the unpadded one so the interior of the
+    result is unchanged.
+    """
+    return math.ceil(width / 3) * 3 + 3
+
+
+def denoise(data, gamma=3, width=12, beta_count=10000, beta_percentile=50, backend="auto", pad_edges=True):
+    """Noise gate an (x, y, t) cube in one call.
+
+    The noise model (beta) is estimated from the original data. With `pad_edges` (the default) the cube is then
+    mirror-padded on every axis by `edge_padding(width)`, gated, and cropped back, so the first and last frames and
+    the image borders are gated like the rest instead of fading to black. `pad_edges=False` reproduces
+    `noise_gate(data, define_image_coordinates(data), ...)`.
+    """
+    data = np.asarray(data, dtype=np.float64)
+    if min(data.shape) <= width:
+        raise ValueError(f"every axis needs more than width={width} samples, got shape {data.shape}")
+    coords = define_image_coordinates(data, width=width)
+    beta = calculate_beta(data, coords, count=beta_count, percentile=beta_percentile, width=width, backend=backend)
+    if not pad_edges:
+        return noise_gate(data, coords, beta, gamma=gamma, width=width, backend=backend)
+
+    pad = edge_padding(width)
+    padded = np.pad(data, pad, mode="symmetric")
+    padded_coords = define_image_coordinates(padded, width=width)
+    gated = noise_gate(padded, padded_coords, beta, gamma=gamma, width=width, backend=backend)
+    return gated[pad:-pad, pad:-pad, pad:-pad]

@@ -57,11 +57,26 @@ noisegate IN_DIRECTORY OUT_DIRECTORY
 ```
 (`python run.py IN_DIRECTORY OUT_DIRECTORY` still works from a checkout once the package is installed.)
 
+From Python, `noisegate.denoise(cube)` runs the whole pipeline on an (x, y, t) array:
+```python
+import noisegate
+gated = noisegate.denoise(cube, gamma=3, width=12)
+```
+
+### Edges
+The 12×12×12 tiles start half a tile in from each edge, so on their own they cover the first and last frames
+(and the image borders) only partly: those came out dimmer, and the last few frames empty. `denoise` and the
+`noisegate` command now mirror-pad the cube by 15 pixels/frames on every axis before gating and crop it back
+afterwards, so every frame and pixel is gated like the interior. The interior is unchanged, and the noise model is
+still estimated from the original data. Pass `pad_edges=False` (or `--no-pad`) for the old behavior; padding adds
+some run time (about 2.5× for a 1280×1280×30 cube).
+
 ## Results
 GOES SUVI's 94 Å channel is photon starved, so it shows what noise gating can do on real data.
 `examples/denoise_suvi.py` downloads a time sequence of GOES SUVI L1b images from NOAA's public AWS buckets
 (no account needed), noise gates it, and writes the gated FITS files, a before/after PNG of the middle frame,
-and a side-by-side MP4 of every frame (`--movie gif` if ffmpeg isn't installed):
+and a side-by-side MP4 of every frame, with the `--zoom` region enlarged in both (`--movie gif` if ffmpeg isn't
+installed):
 ```
 pip install noise-gating matplotlib
 python examples/denoise_suvi.py --start 2026-11-30T12:00 --duration 60 --out suvi_94 --zoom 230 480 360 610
@@ -69,8 +84,7 @@ python examples/denoise_suvi.py --start 2026-11-30T12:00 --duration 60 --out suv
 It uses the 94 Å (`Fe093`) long exposures from GOES-19 by default (one every 2 minutes, so an hour gives 30
 frames). `--exposure short` uses the much noisier short exposures, `--channel` picks another SUVI channel,
 `--satellite` another GOES satellite, and `--crop` limits processing to a region. The full 1280×1280×30 cube
-took about 12 s with the Rust backend. The first and last ~7 frames of a sequence are only partly covered by
-the 12-frame tiles, so they come out dimmer (and the last 3 empty); the animation labels those frames.
+took about 30 s with the Rust backend.
 
 ![See examples/suvi94_noisegated.png](examples/suvi94_noisegated.png "SUVI 94 Å before and after noise gating")
 
@@ -81,7 +95,6 @@ total brightness changes by less than 1%.
 
 ## Todo
 There are many features not yet added to this code yet:
-* correcting the edges of images and the time series, so they aren't blacked out
 * writing a 2D version
 * comparing results to DeForest's PDL version for correctness
 
