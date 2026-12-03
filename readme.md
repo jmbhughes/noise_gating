@@ -94,7 +94,7 @@ total brightness changes by less than 1%.
 
 
 ## Todo
-There are many features not yet added to this code yet:
+Some features not yet added to this code:
 * writing a 2D version
 * comparing results to DeForest's PDL version for correctness
 
