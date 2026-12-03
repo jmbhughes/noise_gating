@@ -4,7 +4,7 @@ import pytest
 
 import noisegate
 
-pytestmark = pytest.mark.skipif(noisegate.noisegate_rs is None, reason="noisegate_rs not built")
+pytestmark = pytest.mark.skipif(not noisegate.rust_available(), reason="Rust extension not built")
 
 
 def make_cube(shape=(48, 40, 30), seed=0):

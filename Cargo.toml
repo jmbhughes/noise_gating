@@ -3,14 +3,13 @@ name = "noisegate_rs"
 version = "0.1.0"
 edition = "2021"
 description = "Rust backend for the noise-gating algorithm of DeForest (2017)"
-license = "MIT"
 
 [lib]
-name = "noisegate_rs"
+name = "_rust"
 crate-type = ["cdylib"]
 
 [dependencies]
-pyo3 = { version = "0.30", features = ["extension-module"] }
+pyo3 = { version = "0.30", features = ["extension-module", "abi3-py39"] }
 numpy = "0.30"
 rustfft = "6.4"
 rayon = "1.12"

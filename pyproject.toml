@@ -3,11 +3,30 @@ requires = ["maturin>=1.5,<2.0"]
 build-backend = "maturin"
 
 [project]
-name = "noisegate_rs"
+name = "noise-gating"
 version = "0.1.0"
-description = "Rust backend for the noise-gating algorithm of DeForest (2017)"
+description = "Noise gating of image sequences (DeForest 2017) with a fast Rust backend"
+readme = "readme.md"
+authors = [{ name = "James Marcus Hughes" }]
 requires-python = ">=3.9"
-dependencies = ["numpy"]
+dependencies = ["numpy>=1.21", "tqdm", "astropy"]
+classifiers = [
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Rust",
+    "Topic :: Scientific/Engineering :: Astronomy",
+    "Topic :: Scientific/Engineering :: Image Processing",
+]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+noisegate = "noisegate.cli:main"
+
+[project.urls]
+Repository = "https://github.com/jmbhughes/noise_gating"
 
 [tool.maturin]
+python-source = "python"
+module-name = "noisegate._rust"
 features = ["pyo3/extension-module"]

@@ -13,31 +13,42 @@ Since this was designed for astronomical usage, it only takes FITS as a file for
 For other uses, the code can easy be modified to read a different image format in as an array. 
 If you find need for this, please contact me.
 
-To install the dependencies, install via `requirements.txt` with:
-`pip install -r requirements.txt`
+### Installing
+```
+pip install noise-gating
+```
+Prebuilt wheels include the compiled Rust backend for Linux (x86_64, aarch64), macOS (Intel, Apple Silicon)
+and Windows (x86_64), for Python 3.9 and newer, so no Rust toolchain is needed.
 
-### Optional Rust backend (faster)
-A Rust implementation of `calculate_beta` and `noise_gate` lives in `src/lib.rs` and is exposed to Python
-as the `noisegate_rs` extension module (built with [PyO3](https://pyo3.rs) and [maturin](https://www.maturin.rs)).
-With a Rust toolchain installed:
+To install straight from GitHub instead (this compiles the Rust backend, so it needs a
+[Rust toolchain](https://rustup.rs)):
+```
+pip install git+https://github.com/jmbhughes/noise_gating
+```
 
+### Rust backend
+`calculate_beta` and `noise_gate` are implemented in Rust (`src/lib.rs`, via [PyO3](https://pyo3.rs) and
+[maturin](https://www.maturin.rs)) and used automatically (`backend="auto"`). Pass `backend="python"` or
+`backend="rust"` to choose explicitly, or `--backend` on the command line; `noisegate.rust_available()` reports
+whether the compiled backend is present. The Rust backend runs tiles in parallel; set `RAYON_NUM_THREADS` to limit
+the number of threads. It matches the Python output to about 1e-13 (see `tests/test_rust_backend.py`), and
+benchmark results are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+
+### Developing
 ```
 pip install maturin
-maturin develop --release   # or: pip install .
+maturin develop --release   # builds the extension into the current environment
+pip install pytest && pytest tests
 ```
-
-Once built, `noisegate.calculate_beta` and `noisegate.noise_gate` use it automatically (`backend="auto"`).
-Pass `backend="python"` or `backend="rust"` to choose explicitly, or `--backend` to `run.py`.
-The Rust backend runs tiles in parallel; set `RAYON_NUM_THREADS` to limit the number of threads.
-It matches the Python output to about 1e-13 (see `tests/test_rust_backend.py`), and benchmark
-results are in [`benchmarks/RESULTS.md`](benchmarks/RESULTS.md).
+Pushing a `v*` tag builds wheels for all platforms in GitHub Actions and publishes them to PyPI
+(see `.github/workflows/wheels.yml`).
 
 ## Running
 The program has two required parameters:
 * `__in_directory__`: directory containing FITS files to noise gate, order is determined by sorting on the filename
 * `__out_directory__`: directory to save the noise gated FITS files in
   
-The program has multiple optional parameters with defaults that can be viewed with `python run.py --help`:
+The program has multiple optional parameters with defaults that can be viewed with `noisegate --help`:
 * `__gamma__`: this indicates how much noise should be removed, for a more rigorous definition see DeForest (2017)
 * `__beta_percentile__`: percentile used to determine the beta_approx, eqn 7 in DeForest (2017). 
 * `__beta_count__`: how many image tiles are used when calculating beta_aprox, eqn 7 in DeForest (2017)
@@ -45,8 +56,9 @@ The program has multiple optional parameters with defaults that can be viewed wi
 
 Example call:
 ```
-python run.py IN_DIRECTORY OUT_DIRECTORY
+noisegate IN_DIRECTORY OUT_DIRECTORY
 ```
+(`python run.py IN_DIRECTORY OUT_DIRECTORY` still works from a checkout once the package is installed.)
 
 ## Results
 You can see example.mp4 in this folder for the type of improvement expected. 

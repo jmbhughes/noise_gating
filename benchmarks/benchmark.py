@@ -4,7 +4,7 @@ Runs both backends on synthetic Poisson-noise image cubes, checks that the
 outputs agree, and writes the timings to benchmarks/RESULTS.md and
 benchmarks/results.json.
 
-Usage (from the repository root, after `maturin develop --release`):
+Usage (after `pip install .` or `maturin develop --release`):
 
     python benchmarks/benchmark.py
 """
@@ -21,7 +21,6 @@ os.environ.setdefault("TQDM_DISABLE", "1")  # keep the Python loop's progress ba
 
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import noisegate  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -67,7 +66,7 @@ def run_rust_only(threads):
 
 
 def rust_only_main():
-    import noisegate_rs
+    from noisegate import _rust as noisegate_rs
     results = {"threads": noisegate_rs.num_threads(), "timings": {}}
     for shape in SHAPES:
         timings, _, _, _ = time_backend(make_cube(shape), "rust", REPEATS)
@@ -76,7 +75,7 @@ def rust_only_main():
 
 
 def environment():
-    import noisegate_rs  # noqa: F401
+    from noisegate import _rust  # noqa: F401
     cpu = platform.processor() or platform.machine()
     try:
         with open("/proc/cpuinfo") as f:
@@ -95,7 +94,7 @@ def environment():
         "python": platform.python_version(),
         "numpy": np.__version__,
         "rustc": rustc,
-        "build": "maturin develop --release (lto=fat, codegen-units=1)",
+        "build": "release build via maturin (lto=fat, codegen-units=1, abi3 wheel)",
         "beta_count": BETA_COUNT,
         "gamma": GAMMA,
         "width": WIDTH,

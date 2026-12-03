@@ -1,10 +1,24 @@
+"""Noise gating of image sequences, after DeForest (2017).
+
+`calculate_beta` and `noise_gate` run on a compiled Rust backend when it is
+available (it ships in the wheels on PyPI) and fall back to the pure-Python
+implementation below otherwise.
+"""
 import numpy as np
 from tqdm import tqdm
 
 try:
-    import noisegate_rs
-except ImportError:  # the Rust extension has not been built/installed
+    from noisegate import _rust as noisegate_rs
+except ImportError:  # e.g. running from a source tree without a compiled extension
     noisegate_rs = None
+
+__all__ = ["define_image_coordinates", "define_hanning_window", "calculate_beta", "noise_gate",
+           "rust_available"]
+
+
+def rust_available():
+    """True when the compiled Rust backend can be used."""
+    return noisegate_rs is not None
 
 fft = np.fft.fftn
 ifft = np.fft.ifftn
@@ -16,8 +30,9 @@ def _use_rust(backend):
     if backend not in BACKENDS:
         raise ValueError(f"backend must be one of {BACKENDS}, got {backend!r}")
     if backend == "rust" and noisegate_rs is None:
-        raise ImportError("backend='rust' requested but noisegate_rs is not installed; "
-                          "build it with `pip install .` or `maturin develop --release`")
+        raise ImportError("backend='rust' requested but the compiled extension is not available; "
+                          "install from a wheel (`pip install noise-gating`) or build it with "
+                          "`pip install .` (needs a Rust toolchain)")
     return backend == "rust" or (backend == "auto" and noisegate_rs is not None)
 
 

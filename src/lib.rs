@@ -378,7 +378,7 @@ fn num_threads() -> usize {
 }
 
 #[pymodule]
-fn noisegate_rs(m: &Bound<'_, PyModule>) -> PyResult<()> {
+fn _rust(m: &Bound<'_, PyModule>) -> PyResult<()> {
     m.add_function(wrap_pyfunction!(calculate_beta, m)?)?;
     m.add_function(wrap_pyfunction!(noise_gate, m)?)?;
     m.add_function(wrap_pyfunction!(num_threads, m)?)?;
