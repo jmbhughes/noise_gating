@@ -10,7 +10,8 @@ a good test of noise gating. The script
 3. cleans the images (non-finite and negative values to 0, pixels flagged in the DQF extension replaced
    by a 3x3 median) and stacks them into an (x, y, t) cube,
 4. runs noise gating (Rust backend when installed), and
-5. writes the gated frames as FITS plus a before/after PNG of the middle frame.
+5. writes the gated frames as FITS, a before/after PNG of the middle frame, and a side-by-side
+   animation of every frame (MP4 with ffmpeg, or ``--movie gif``).
 
 Example::
 
@@ -180,6 +181,67 @@ def save_comparison(raw, gated, header, filename, zoom=None):
     plt.close(fig)
 
 
+def time_coverage(n_frames, width=12):
+    """Relative weight the tiling gives each frame (1 = fully covered), mirroring define_image_coordinates.
+
+    Frames near the start and end of the sequence are covered by fewer tiles, so they come out dimmer.
+    """
+    weight = np.zeros(n_frames)
+    for center in range(width // 2, n_frames - width // 2, 3):
+        t = np.arange(width)
+        # the Hanning window is applied before and after the FFT, so each tile contributes window**2
+        weight[center - width // 2 + t] += np.sin((t + 0.5) * np.pi / width) ** 4
+    return weight / weight.max()
+
+
+def save_movie(raw, gated, headers, filename, width=12, fps=4):
+    """Animate every frame side by side: original on the left, noise gated on the right.
+
+    Writes MP4 when ffmpeg is installed; otherwise use a .gif filename (needs Pillow).
+    """
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+    from matplotlib import animation
+    from matplotlib.colors import AsinhNorm
+
+    # One fixed color scale for every frame, so changes over time are real changes in the data.
+    vmax = np.percentile(raw[:, :, raw.shape[2] // 2], 99.9)
+    norm = AsinhNorm(linear_width=vmax / 50, vmin=0, vmax=vmax)
+    coverage = time_coverage(raw.shape[2], width)
+
+    fig, axes = plt.subplots(1, 2, figsize=(12, 6.4))
+    images = []
+    for ax, cube, label in zip(axes, (raw, gated), ["original", "noise gated"]):
+        images.append(ax.imshow(cube[:, :, 0], origin="lower", cmap="inferno", norm=norm, interpolation="nearest"))
+        ax.set_title(label)
+        ax.set_xticks([])
+        ax.set_yticks([])
+    title = fig.suptitle("", y=0.975)
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.88, wspace=0.02)
+
+    def update(i):
+        images[0].set_data(raw[:, :, i])
+        images[1].set_data(gated[:, :, i])
+        header = headers[i]
+        text = (f"SUVI {header.get('WAVELNTH', ''):g} \u00c5  {header.get('DATE-OBS', '')}  "
+                f"frame {i + 1}/{raw.shape[2]}")
+        if coverage[i] == 0:
+            text += "\n(sequence edge: no tiles cover this frame, so the gated frame is empty)"
+        elif coverage[i] < 0.9:
+            text += "\n(sequence edge: only partly covered by tiles, so the gated frame is dimmer)"
+        title.set_text(text)
+        return images + [title]
+
+    movie = animation.FuncAnimation(fig, update, frames=raw.shape[2], blit=False)
+    if filename.endswith(".gif"):
+        writer = animation.PillowWriter(fps=fps)
+    else:
+        writer = animation.FFMpegWriter(fps=fps, codec="libx264", extra_args=["-pix_fmt", "yuv420p", "-crf", "18"])
+    movie.save(filename, writer=writer, dpi=100)
+    plt.close(fig)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
     parser.add_argument("--start", required=True, help="UTC start time, e.g. 2026-11-30T12:00")
@@ -194,6 +256,9 @@ def main(argv=None):
                         help="only process this pixel region (faster)")
     parser.add_argument("--zoom", type=int, nargs=4, metavar=("X0", "X1", "Y0", "Y1"),
                         help="region (in processed-image pixels) to show enlarged in the comparison PNG")
+    parser.add_argument("--movie", default="mp4", choices=["mp4", "gif", "none"],
+                        help="also write a side-by-side animation of every frame (mp4 needs ffmpeg; default mp4)")
+    parser.add_argument("--fps", type=float, default=4, help="frames per second of the animation")
     parser.add_argument("--gamma", type=float, default=3.0, help="noise rejection factor (DeForest 2017 eqn 12)")
     parser.add_argument("--beta_percentile", type=float, default=50.0)
     parser.add_argument("--beta_count", type=int, default=10000)
@@ -227,6 +292,10 @@ def main(argv=None):
     png = os.path.join(args.out, "comparison.png")
     save_comparison(cube[:, :, middle], gated[:, :, middle], headers[middle], png, args.zoom)
     print(f"Wrote {png}")
+    if args.movie != "none":
+        movie = os.path.join(args.out, f"comparison.{args.movie}")
+        save_movie(cube, gated, headers, movie, width=args.width, fps=args.fps)
+        print(f"Wrote {movie}")
 
 
 if __name__ == "__main__":

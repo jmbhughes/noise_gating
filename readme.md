@@ -60,7 +60,8 @@ noisegate IN_DIRECTORY OUT_DIRECTORY
 ## Results
 GOES SUVI's 94 Å channel is photon starved, so it shows what noise gating can do on real data.
 `examples/denoise_suvi.py` downloads a time sequence of GOES SUVI L1b images from NOAA's public AWS buckets
-(no account needed), noise gates it, and writes the gated FITS files and a before/after PNG:
+(no account needed), noise gates it, and writes the gated FITS files, a before/after PNG of the middle frame,
+and a side-by-side MP4 of every frame (`--movie gif` if ffmpeg isn't installed):
 ```
 pip install noise-gating matplotlib
 python examples/denoise_suvi.py --start 2026-11-30T12:00 --duration 60 --out suvi_94 --zoom 230 480 360 610
@@ -68,7 +69,8 @@ python examples/denoise_suvi.py --start 2026-11-30T12:00 --duration 60 --out suv
 It uses the 94 Å (`Fe093`) long exposures from GOES-19 by default (one every 2 minutes, so an hour gives 30
 frames). `--exposure short` uses the much noisier short exposures, `--channel` picks another SUVI channel,
 `--satellite` another GOES satellite, and `--crop` limits processing to a region. The full 1280×1280×30 cube
-took about 12 s with the Rust backend.
+took about 12 s with the Rust backend. The first and last ~7 frames of a sequence are only partly covered by
+the 12-frame tiles, so they come out dimmer (and the last 3 empty); the animation labels those frames.
 
 ![See examples/suvi94_noisegated.png](examples/suvi94_noisegated.png "SUVI 94 Å before and after noise gating")
 
