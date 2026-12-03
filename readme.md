@@ -58,24 +58,7 @@ noisegate IN_DIRECTORY OUT_DIRECTORY
 (`python run.py IN_DIRECTORY OUT_DIRECTORY` still works from a checkout once the package is installed.)
 
 ## Results
-You can see example.mp4 in this folder for the type of improvement expected. 
-A frame from this movie is shown below:
-
-![See examples/example.png](examples/example.png "example result")
-
-The upper left is a good image, no cleaning necessary. However, we often see images like the upper right, 
-dominated by shot noise. This image is created by taking the image on the upper left and adding poisson noise with as
-ignal-to-noise ratio of 2. The algorithm still performs even if it's worse, although be more careful about artifacts 
-showing up. I use DeForest's algorithm to create the cleaned image on the bottom left. This can be compared to simply 
-smoothing the image to decrease the noise as in the bottom right. 
-
-![See examples/currentsheet_noisegated.png](examples/currentsheet_noisegated.png "example result")
-In the above image, the left is real SUVI 131 angstroms image from at flare on 2017-09-10. 
-At right, is the noisegated result. 
-
-For more examples, see the `examples` folder. 
-
-### Denoising real SUVI 94 Å data
+GOES SUVI's 94 Å channel is photon starved, so it shows what noise gating can do on real data.
 `examples/denoise_suvi.py` downloads a time sequence of GOES SUVI L1b images from NOAA's public AWS buckets
 (no account needed), noise gates it, and writes the gated FITS files and a before/after PNG:
 ```
@@ -88,6 +71,10 @@ frames). `--exposure short` uses the much noisier short exposures, `--channel` p
 took about 12 s with the Rust backend.
 
 ![See examples/suvi94_noisegated.png](examples/suvi94_noisegated.png "SUVI 94 Å before and after noise gating")
+
+The middle frame of an hour of GOES-19 SUVI 94 Å long exposures (2026-11-30 12:00–13:00 UTC) before (left) and
+after (right) noise gating, with an active region enlarged below. Noise off the disk drops about 15× while the
+total brightness changes by less than 1%.
 
 
 ## Todo
