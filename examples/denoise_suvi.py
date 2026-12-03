@@ -18,9 +18,9 @@ Example::
     python examples/denoise_suvi.py --start 2026-11-30T12:00 --duration 60 --out suvi_94
 
 Noise gating looks at 12x12x12 (x, y, t) tiles by default, so ask for at least ~20 frames. Long 94 A
-exposures come every 2 minutes on GOES-19, so an hour gives about 30 frames. The first and last few
-frames and a few pixels at the image edge are only partly covered by tiles, so they come out dimmer;
-use the middle of the sequence.
+exposures come every 2 minutes on GOES-19, so an hour gives about 30 frames. The cube is mirror-padded
+before gating (``noisegate.denoise``), so the first and last frames and the image borders are gated like
+the rest; ``--no-pad`` turns that off.
 
 Requires numpy, astropy and matplotlib (``pip install noise-gating matplotlib``).
 """
@@ -37,7 +37,7 @@ import xml.etree.ElementTree as ET
 import numpy as np
 from astropy.io import fits
 
-from noisegate import calculate_beta, define_image_coordinates, noise_gate
+from noisegate import denoise
 
 CHANNELS = ["Fe093", "Fe131", "Fe171", "Fe195", "Fe284", "He303"]
 S3_NS = "{http://s3.amazonaws.com/doc/2006-03-01/}"
@@ -181,20 +181,7 @@ def save_comparison(raw, gated, header, filename, zoom=None):
     plt.close(fig)
 
 
-def time_coverage(n_frames, width=12):
-    """Relative weight the tiling gives each frame (1 = fully covered), mirroring define_image_coordinates.
-
-    Frames near the start and end of the sequence are covered by fewer tiles, so they come out dimmer.
-    """
-    weight = np.zeros(n_frames)
-    for center in range(width // 2, n_frames - width // 2, 3):
-        t = np.arange(width)
-        # the Hanning window is applied before and after the FFT, so each tile contributes window**2
-        weight[center - width // 2 + t] += np.sin((t + 0.5) * np.pi / width) ** 4
-    return weight / weight.max()
-
-
-def save_movie(raw, gated, headers, filename, width=12, fps=4):
+def save_movie(raw, gated, headers, filename, fps=4):
     """Animate every frame side by side: original on the left, noise gated on the right.
 
     Writes MP4 when ffmpeg is installed; otherwise use a .gif filename (needs Pillow).
@@ -208,7 +195,6 @@ def save_movie(raw, gated, headers, filename, width=12, fps=4):
     # One fixed color scale for every frame, so changes over time are real changes in the data.
     vmax = np.percentile(raw[:, :, raw.shape[2] // 2], 99.9)
     norm = AsinhNorm(linear_width=vmax / 50, vmin=0, vmax=vmax)
-    coverage = time_coverage(raw.shape[2], width)
 
     fig, axes = plt.subplots(1, 2, figsize=(12, 6.4))
     images = []
@@ -226,10 +212,6 @@ def save_movie(raw, gated, headers, filename, width=12, fps=4):
         header = headers[i]
         text = (f"SUVI {header.get('WAVELNTH', ''):g} \u00c5  {header.get('DATE-OBS', '')}  "
                 f"frame {i + 1}/{raw.shape[2]}")
-        if coverage[i] == 0:
-            text += "\n(sequence edge: no tiles cover this frame, so the gated frame is empty)"
-        elif coverage[i] < 0.9:
-            text += "\n(sequence edge: only partly covered by tiles, so the gated frame is dimmer)"
         title.set_text(text)
         return images + [title]
 
@@ -264,6 +246,8 @@ def main(argv=None):
     parser.add_argument("--beta_count", type=int, default=10000)
     parser.add_argument("--width", type=int, default=12, help="tile size in x, y and t")
     parser.add_argument("--backend", choices=["auto", "python", "rust"], default="auto")
+    parser.add_argument("--no-pad", action="store_true",
+                        help="don't mirror-pad the cube (edge frames and pixels then come out dimmer or empty)")
     args = parser.parse_args(argv)
 
     start = dt.datetime.fromisoformat(args.start.rstrip("Z"))
@@ -281,10 +265,8 @@ def main(argv=None):
     cube, headers = load_cube(paths, args.crop)
     print(f"Noise gating a {cube.shape} cube")
     t0 = time.perf_counter()
-    coords = define_image_coordinates(cube, width=args.width)
-    beta = calculate_beta(cube, coords, count=args.beta_count, percentile=args.beta_percentile,
-                          width=args.width, backend=args.backend)
-    gated = noise_gate(cube, coords, beta, gamma=args.gamma, width=args.width, backend=args.backend)
+    gated = denoise(cube, gamma=args.gamma, width=args.width, beta_count=args.beta_count,
+                    beta_percentile=args.beta_percentile, backend=args.backend, pad_edges=not args.no_pad)
     print(f"  took {time.perf_counter() - t0:.1f} s")
 
     save_gated(gated, headers, paths, os.path.join(args.out, "gated"))
@@ -294,7 +276,7 @@ def main(argv=None):
     print(f"Wrote {png}")
     if args.movie != "none":
         movie = os.path.join(args.out, f"comparison.{args.movie}")
-        save_movie(cube, gated, headers, movie, width=args.width, fps=args.fps)
+        save_movie(cube, gated, headers, movie, fps=args.fps)
         print(f"Wrote {movie}")
 
 

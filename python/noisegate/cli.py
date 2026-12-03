@@ -6,7 +6,7 @@ import os
 import numpy as np
 from astropy.io import fits
 
-from noisegate import calculate_beta, define_image_coordinates, noise_gate
+from noisegate import denoise
 
 
 def load_data(path):
@@ -47,13 +47,14 @@ def main(argv=None):
     parser.add_argument("--width", type=int, default=12, help="size of the window to use for FFT tiles")
     parser.add_argument("--backend", choices=["auto", "python", "rust"], default="auto",
                         help="implementation to use; 'auto' uses the Rust extension when it is installed")
+    parser.add_argument("--no-pad", action="store_true",
+                        help="don't mirror-pad the cube before gating; the first and last frames and the image "
+                             "borders then come out dimmer or empty (the behavior before padding was added)")
     args = parser.parse_args(argv)
 
     fns, data = load_data(args.in_directory)
-    coordinates = define_image_coordinates(data, width=args.width)
-    beta = calculate_beta(data, coordinates, width=args.width, count=args.beta_count, percentile=args.beta_percentile,
-                          backend=args.backend)
-    gated = noise_gate(data, coordinates, beta, gamma=args.gamma, width=args.width, backend=args.backend)
+    gated = denoise(data, gamma=args.gamma, width=args.width, beta_count=args.beta_count,
+                    beta_percentile=args.beta_percentile, backend=args.backend, pad_edges=not args.no_pad)
     save_data(gated, fns, args.out_directory)
 
 
