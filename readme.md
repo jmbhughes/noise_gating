@@ -75,7 +75,8 @@ some run time (about 2.5× for a 1280×1280×30 cube).
 GOES SUVI's 94 Å channel is photon starved, so it shows what noise gating can do on real data.
 `examples/denoise_suvi.py` downloads a time sequence of GOES SUVI L1b images from NOAA's public AWS buckets
 (no account needed), noise gates it, and writes the gated FITS files, a before/after PNG of the middle frame,
-and a side-by-side MP4 of every frame (`--movie gif` if ffmpeg isn't installed):
+and a side-by-side MP4 of every frame, with the `--zoom` region enlarged in both (`--movie gif` if ffmpeg isn't
+installed):
 ```
 pip install noise-gating matplotlib
 python examples/denoise_suvi.py --start 2026-11-30T12:00 --duration 60 --out suvi_94 --zoom 230 480 360 610

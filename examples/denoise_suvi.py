@@ -181,8 +181,10 @@ def save_comparison(raw, gated, header, filename, zoom=None):
     plt.close(fig)
 
 
-def save_movie(raw, gated, headers, filename, fps=4):
+def save_movie(raw, gated, headers, filename, fps=4, zoom=None):
     """Animate every frame side by side: original on the left, noise gated on the right.
+
+    With `zoom` (x0, x1, y0, y1) a second row shows that region enlarged, as in the comparison PNG.
 
     Writes MP4 when ffmpeg is installed; otherwise use a .gif filename (needs Pillow).
     """
@@ -196,24 +198,36 @@ def save_movie(raw, gated, headers, filename, fps=4):
     vmax = np.percentile(raw[:, :, raw.shape[2] // 2], 99.9)
     norm = AsinhNorm(linear_width=vmax / 50, vmin=0, vmax=vmax)
 
-    fig, axes = plt.subplots(1, 2, figsize=(12, 6.4))
-    images = []
-    for ax, cube, label in zip(axes, (raw, gated), ["original", "noise gated"]):
-        images.append(ax.imshow(cube[:, :, 0], origin="lower", cmap="inferno", norm=norm, interpolation="nearest"))
-        ax.set_title(label)
-        ax.set_xticks([])
-        ax.set_yticks([])
-    title = fig.suptitle("", y=0.975)
-    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.88, wspace=0.02)
+    views = [np.s_[:, :]]
+    if zoom is not None:
+        x0, x1, y0, y1 = zoom
+        views.append(np.s_[y0:y1, x0:x1])
+    rows = len(views)
+    fig, axes = plt.subplots(rows, 2, figsize=(12, 6.4 if rows == 1 else 12.4), squeeze=False)
+    images = []  # (artist, cube, view)
+    for row, view in zip(axes, views):
+        for ax, cube, label in zip(row, (raw, gated), ["original", "noise gated"]):
+            artist = ax.imshow(cube[:, :, 0][view], origin="lower", cmap="inferno", norm=norm,
+                               interpolation="nearest")
+            images.append((artist, cube, view))
+            ax.set_title(label)
+            ax.set_xticks([])
+            ax.set_yticks([])
+    if zoom is not None:
+        for ax in axes[0]:
+            ax.add_patch(plt.Rectangle((x0, y0), x1 - x0, y1 - y0, fill=False, ec="cyan", lw=1))
+    title = fig.suptitle("", y=0.985 if rows > 1 else 0.975)
+    fig.subplots_adjust(left=0.01, right=0.99, bottom=0.01, top=0.94 if rows > 1 else 0.88, wspace=0.02,
+                        hspace=0.08)
 
     def update(i):
-        images[0].set_data(raw[:, :, i])
-        images[1].set_data(gated[:, :, i])
+        for artist, cube, view in images:
+            artist.set_data(cube[:, :, i][view])
         header = headers[i]
         text = (f"SUVI {header.get('WAVELNTH', ''):g} \u00c5  {header.get('DATE-OBS', '')}  "
                 f"frame {i + 1}/{raw.shape[2]}")
         title.set_text(text)
-        return images + [title]
+        return [artist for artist, _, _ in images] + [title]
 
     movie = animation.FuncAnimation(fig, update, frames=raw.shape[2], blit=False)
     if filename.endswith(".gif"):
@@ -237,7 +251,7 @@ def main(argv=None):
     parser.add_argument("--crop", type=int, nargs=4, metavar=("X0", "X1", "Y0", "Y1"),
                         help="only process this pixel region (faster)")
     parser.add_argument("--zoom", type=int, nargs=4, metavar=("X0", "X1", "Y0", "Y1"),
-                        help="region (in processed-image pixels) to show enlarged in the comparison PNG")
+                        help="region (in processed-image pixels) to show enlarged in the comparison PNG and animation")
     parser.add_argument("--movie", default="mp4", choices=["mp4", "gif", "none"],
                         help="also write a side-by-side animation of every frame (mp4 needs ffmpeg; default mp4)")
     parser.add_argument("--fps", type=float, default=4, help="frames per second of the animation")
@@ -276,7 +290,7 @@ def main(argv=None):
     print(f"Wrote {png}")
     if args.movie != "none":
         movie = os.path.join(args.out, f"comparison.{args.movie}")
-        save_movie(cube, gated, headers, movie, fps=args.fps)
+        save_movie(cube, gated, headers, movie, fps=args.fps, zoom=args.zoom)
         print(f"Wrote {movie}")
 
 
